@@ -18,10 +18,11 @@ export const PLAYER = {
   maxX: 916,
   speed: 400,
   fireDelay: 0.16,
-  twinFireDelay: 0.11,
   shellSpeed: 760,
+  homingDelay: 0.42,
+  homingSpeed: 430,
   maxAim: 1.15, // radians either side of straight up
-  hitRadius: 20,
+  hitRadius: 16,
   grazeRadius: 46,
   invulnTime: 2.2,
   startLives: 3,
@@ -35,7 +36,7 @@ export const CHAIN = { perStep: 5, maxMult: 8 };
 export const SCORE = {
   graze: 25,
   torpedo: 60,
-  crate: 150,
+  powerup: 150,
   waveClear: 1000,
   perfectWave: 2500,
 };
@@ -47,10 +48,29 @@ export const ENEMY_TYPES = {
   sub: { hp: 3, points: 300, speed: 70, fire: 'torpedo', cooldown: [3.0, 4.4], length: 110, label: 'U-RAY SUB' },
   destroyer: { hp: 6, points: 450, speed: 70, fire: 'spread', cooldown: [2.6, 3.8], length: 150, label: 'DESTROYER' },
   bomber: { hp: 2, points: 350, speed: 160, fire: 'bomb', cooldown: [1.4, 2.4], length: 96, label: 'SKY BOMBER' },
-  ironmaw: { hp: 60, points: 6000, speed: 40, fire: 'boss', cooldown: [0.5, 0.5], length: 380, label: 'IRONMAW' },
+  ironmaw: { hp: 320, points: 8000, speed: 46, fire: null, length: 380, label: 'IRONMAW' },
 };
 
-export const CRATES = ['twin', 'shield', 'repair', 'salvo'];
+// Power-ups dropped by sunk ships: timed weapons, a one-hit shield and instant pick-ups.
+export const POWERUPS = {
+  spread: { label: 'SPREAD SHOT', color: '#ffb02e', duration: 12 },
+  homing: { label: 'HOMING TORPEDOES', color: '#ff4fd8', duration: 12 },
+  shield: { label: 'SHIELD', color: '#7ef9ff', duration: 0 },
+  repair: { label: '+1 HULL', color: '#5dff7a', duration: 0 },
+  salvo: { label: '+1 SALVO', color: '#ffe14d', duration: 0 },
+};
+export const POWERUP_DROPS = ['spread', 'homing', 'shield', 'spread', 'homing', 'repair', 'salvo'];
+
+// IRONMAW's three attack phases, entered as its hull falls below each share of its hit points.
+export const BOSS = {
+  phases: [
+    { from: 1.0, name: 'BROADSIDE', color: '#ffb02e' },
+    { from: 0.66, name: 'FAN OF FLAME', color: '#ff4fd8' },
+    { from: 0.33, name: 'TORPEDO WALL', color: '#ff2f5e' },
+  ],
+  introTime: 3.2,
+  hpPerCycle: 120,
+};
 
 // Each wave paints the sky in one of these moods; they cycle as the waves climb.
 export const MOODS = [

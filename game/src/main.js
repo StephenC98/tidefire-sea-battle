@@ -2,17 +2,36 @@
 
 import { VIEW, STEP, PLAYER } from './config.js';
 import { createInput } from './input.js';
-import { createWorld, stepWorld, beginRun } from './game.js';
+import { createWorld, stepWorld, beginRun } from './state.js';
 import { renderFrame } from './render.js';
 import { autopilotControl } from './autopilot.js';
-import { turretTip } from './entities.js';
+import { turretTip } from './player.js';
 import { unlockAudio, toggleMute, stopMusic } from './audio.js';
 import { buildShotScene } from './shots.js';
 
 const canvas = document.getElementById('game');
-canvas.width = VIEW.width;
-canvas.height = VIEW.height;
 const g = canvas.getContext('2d');
+
+// The game is laid out on a 960x600 field; the canvas backing store matches the displayed size times the
+// device pixel ratio, so text and lines stay sharp at any window size.
+let pixelScale = 1;
+function fitCanvas() {
+  const shown = canvas.clientWidth || VIEW.width;
+  pixelScale = Math.max(1, Math.min(3, (shown * (window.devicePixelRatio || 1)) / VIEW.width));
+  canvas.width = Math.round(VIEW.width * pixelScale);
+  canvas.height = Math.round(VIEW.height * pixelScale);
+}
+fitCanvas();
+// Resizing clears the canvas, so redraw at once (a held screenshot scene has no loop to do it).
+window.addEventListener('resize', () => {
+  fitCanvas();
+  draw();
+});
+
+function draw() {
+  g.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
+  renderFrame(g, world, { paused });
+}
 const input = createInput(canvas);
 
 function loadBest() {
@@ -77,7 +96,6 @@ function tick(dt) {
     if (!paused) stepWorld(world, playerControl(), dt);
   } else if (world.mode === 'over') {
     stepWorld(world, { move: 0, aim: 0, fire: false, salvo: false }, dt);
-    world.overT = (world.overT || 0) + dt;
     if (world.isNewBest && !world.savedBest) {
       saveBest(world.best);
       world.savedBest = true;
@@ -97,7 +115,7 @@ function startLoop() {
       tick(STEP);
       acc -= STEP;
     }
-    renderFrame(g, world, { paused });
+    draw();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -114,7 +132,7 @@ if (shot) {
   const scene = buildShotScene(shot, Number(params.get('seed')) || 1);
   if (scene) {
     world = scene;
-    renderFrame(g, world);
+    draw();
     document.body.dataset.ready = '1';
   } else startLoop();
 } else startLoop();

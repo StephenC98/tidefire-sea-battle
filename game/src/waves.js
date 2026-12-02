@@ -47,15 +47,23 @@ export function planWave(n, rng) {
     for (let i = 0; i < squad && spawns.length < count; i++) {
       spawns.push({ at: at + i * 0.7, type, lane, dir, elite: n >= 7 && rng.chance(0.15 + n * 0.01) });
     }
+    // From wave 6 a second squadron often sails in at the same moment from the other side, a lane apart: a pincer.
+    if (n >= 6 && rng.chance(0.55)) {
+      const pincer = weighted(rng, list);
+      const pincerLane = pincer === 'bomber' ? -1 : Math.min(LANES.length - 1, Math.max(0, lane) + 1);
+      for (let i = 0; i < 2 && spawns.length < count; i++) {
+        spawns.push({ at: at + i * 0.7, type: pincer, lane: pincerLane, dir: -dir, elite: false });
+      }
+    }
     at += Math.max(0.5, 1.9 - n * 0.12) + squad * 0.25;
   }
-  return spawns;
+  return spawns.sort((a, b) => a.at - b.at);
 }
 
 // How hard the enemies push in a wave: fire rate and shot speed both climb.
 export function waveHeat(n) {
   return {
-    fireRate: 1 + (n - 1) * 0.09,
+    fireRate: 0.7 + (n - 1) * 0.12, // gentle first waves, then the guns quicken
     shotSpeed: 1 + (n - 1) * 0.045,
     sailSpeed: 1 + (n - 1) * 0.03,
   };

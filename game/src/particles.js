@@ -66,6 +66,10 @@ export function createEffects(rng) {
     add({ kind: 'wake', x, y, vx: 0, vy: 0, life: 0.9, max: 0.9, size: 3 * scale + 1, drag: 0 });
   };
 
+  fx.puff = (x, y, scale = 1) => {
+    add({ kind: 'smoke', x, y, vx: rng.range(-15, 15), vy: -rng.range(30, 60), life: 1.4, max: 1.4, size: rng.range(6, 11) * scale, drag: 0.5 });
+  };
+
   fx.trail = (x, y, color, size = 3) => {
     add({ kind: 'trail', x, y, vx: 0, vy: 0, life: 0.25, max: 0.25, size, drag: 0, color });
   };
@@ -75,7 +79,7 @@ export function createEffects(rng) {
   };
 
   fx.text = (x, y, msg, color = '#ffffff', size = 18) => {
-    texts.push({ x, y, msg, color, size, life: 1.0, max: 1.0 });
+    fx.texts.push({ x, y, msg, color, size, life: 1.0, max: 1.0 });
   };
 
   fx.addShake = (amount) => {
@@ -104,11 +108,11 @@ export function createEffects(rng) {
       r.r += r.grow * dt * (r.life / r.max + 0.2);
       if (r.life <= 0) rings.splice(i, 1);
     }
-    for (let i = texts.length - 1; i >= 0; i--) {
-      const t = texts[i];
+    for (let i = fx.texts.length - 1; i >= 0; i--) {
+      const t = fx.texts[i];
       t.life -= dt;
       t.y -= 40 * dt;
-      if (t.life <= 0) texts.splice(i, 1);
+      if (t.life <= 0) fx.texts.splice(i, 1);
     }
     fx.shake = Math.max(0, fx.shake - 40 * dt);
     fx.flash = Math.max(0, fx.flash - dt * 1.6);
@@ -117,7 +121,7 @@ export function createEffects(rng) {
   fx.clear = () => {
     parts.length = 0;
     rings.length = 0;
-    texts.length = 0;
+    fx.texts.length = 0;
     fx.shake = 0;
     fx.flash = 0;
   };

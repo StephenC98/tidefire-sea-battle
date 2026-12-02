@@ -1,6 +1,6 @@
-// Every ship, plane, shell and crate, drawn with canvas paths. Nothing is loaded from an image file.
+// Every ship, plane, shell and power-up capsule, drawn with canvas paths. Nothing is loaded from an image file.
 
-import { COLORS } from './config.js';
+import { COLORS, POWERUPS } from './config.js';
 
 function hullPath(g, L, h, bowRise = 8) {
   g.beginPath();
@@ -50,7 +50,7 @@ export function drawEnemy(g, e, t) {
   if (e.type !== 'bomber') g.rotate(Math.sin(t * 1.7 + e.bobPhase) * 0.03);
   const white = e.flash > 0;
   const trim = white ? '#ffffff' : e.elite ? '#d46bff' : COLORS.enemyTrim;
-  const body = white ? '#ffffff' : COLORS.enemyDark;
+  const body = white ? '#5a2a3a' : COLORS.enemyDark; // a hit lights the outline white and warms the hull
   const red = white ? '#ffffff' : COLORS.enemy;
   const L = e.def.length;
 
@@ -182,7 +182,7 @@ export function drawEnemy(g, e, t) {
 
 function drawIronmaw(g, e, t, white) {
   const L = e.def.length;
-  const body = white ? '#ffffff' : '#140910';
+  const body = white ? '#4a1e2c' : '#140910';
   const red = white ? '#ffffff' : '#ff2f5e';
   hullPath(g, L, 34, 26);
   g.fillStyle = body;
@@ -225,10 +225,12 @@ function drawIronmaw(g, e, t, white) {
   turret(g, -150, -34, 16, -2.7, '#ffb02e');
 }
 
+// The player's gunboat, drawn a size larger than the enemy hulls so it reads at a glance.
 export function drawPlayer(g, p, t) {
   if (p.invuln > 0 && Math.floor(t * 18) % 2 === 0 && !p.dead) return;
   g.save();
   g.translate(p.x, p.y + Math.sin(t * 2.4) * 1.5);
+  g.scale(1.2, 1.2);
   g.rotate(p.tilt);
   // Hull
   g.beginPath();
@@ -239,7 +241,7 @@ export function drawPlayer(g, p, t) {
   g.closePath();
   g.fillStyle = COLORS.playerDark;
   g.fill();
-  glowStroke(g, COLORS.player, 3, 18);
+  glowStroke(g, COLORS.player, 3.5, 22);
   g.fillStyle = COLORS.player;
   g.fillRect(-40, 2, 80, 3);
   // Cabin
@@ -254,18 +256,32 @@ export function drawPlayer(g, p, t) {
   g.fillStyle = '#ffe14d';
   g.fillRect(-26, -38, 2, 12);
   g.fillRect(-26, -38, 9, 5);
-  // Turret and barrel follow the aim.
+  // Homing torpedo pods glow magenta while that power-up runs.
+  if (p.homing > 0) {
+    g.fillStyle = '#ff4fd8';
+    g.shadowColor = '#ff4fd8';
+    g.shadowBlur = 14;
+    g.fillRect(-50, -14, 12, 6);
+    g.fillRect(40, -16, 12, 6);
+    g.shadowBlur = 0;
+  }
+  // Turret and barrel follow the aim; the spread shot fans out five barrels.
   g.rotate(-p.tilt);
-  g.translate(16, -12);
+  g.translate(13, -10);
   g.save();
   g.rotate(p.aim);
-  g.fillStyle = '#bdfcff';
   const recoil = p.recoil * 8;
-  g.fillRect(-3, -40 + recoil, 6, 30);
-  if (p.twin > 0) {
-    g.fillRect(-11, -36 + recoil, 5, 26);
-    g.fillRect(6, -36 + recoil, 5, 26);
+  if (p.spread > 0) {
+    g.fillStyle = '#ffb02e';
+    for (const a of [-0.3, -0.15, 0.15, 0.3]) {
+      g.save();
+      g.rotate(a);
+      g.fillRect(-2, -32 + recoil, 4, 22);
+      g.restore();
+    }
   }
+  g.fillStyle = '#bdfcff';
+  g.fillRect(-3, -40 + recoil, 6, 30);
   g.restore();
   g.fillStyle = COLORS.playerDark;
   g.beginPath();
@@ -276,13 +292,15 @@ export function drawPlayer(g, p, t) {
 
   if (p.shield > 0) {
     g.save();
-    g.globalAlpha = 0.35 + 0.15 * Math.sin(t * 8);
+    g.globalAlpha = 0.45 + 0.2 * Math.sin(t * 8);
     g.strokeStyle = '#7ef9ff';
+    g.fillStyle = 'rgba(126,249,255,0.08)';
     g.shadowColor = '#7ef9ff';
-    g.shadowBlur = 20;
-    g.lineWidth = 3;
+    g.shadowBlur = 24;
+    g.lineWidth = 4;
     g.beginPath();
-    g.ellipse(p.x, p.y - 8, 72, 44, 0, 0, Math.PI * 2);
+    g.ellipse(p.x, p.y - 10, 86, 52, 0, 0, Math.PI * 2);
+    g.fill();
     g.stroke();
     g.restore();
   }
@@ -291,12 +309,26 @@ export function drawPlayer(g, p, t) {
 export function drawShell(g, s) {
   g.save();
   g.globalCompositeOperation = 'lighter';
-  g.fillStyle = s.big ? '#8fd9ff' : COLORS.shell;
-  g.shadowColor = COLORS.player;
-  g.shadowBlur = 14;
-  g.beginPath();
-  g.arc(s.x, s.y, s.big ? 6 : 4, 0, Math.PI * 2);
-  g.fill();
+  if (s.homing) {
+    g.translate(s.x, s.y);
+    g.rotate(Math.atan2(s.vy, s.vx));
+    g.shadowColor = '#ff4fd8';
+    g.shadowBlur = 16;
+    g.fillStyle = '#ff9be9';
+    g.beginPath();
+    g.moveTo(10, 0);
+    g.lineTo(-8, -4);
+    g.lineTo(-8, 4);
+    g.closePath();
+    g.fill();
+  } else {
+    g.fillStyle = s.big ? '#8fd9ff' : COLORS.shell;
+    g.shadowColor = COLORS.player;
+    g.shadowBlur = 14;
+    g.beginPath();
+    g.arc(s.x, s.y, s.big ? 6 : 4.5, 0, Math.PI * 2);
+    g.fill();
+  }
   g.restore();
 }
 
@@ -304,29 +336,34 @@ export function drawEnemyShot(g, b, t) {
   g.save();
   if (b.kind === 'torpedo') {
     g.translate(b.x, b.y);
+    g.shadowColor = COLORS.danger;
+    g.shadowBlur = 12;
     g.fillStyle = '#20131a';
-    g.fillRect(-4, -14, 8, 26);
-    g.fillStyle = Math.floor(t * 10) % 2 ? COLORS.danger : COLORS.torpedo;
-    g.fillRect(-4, 8, 8, 5);
-    g.strokeStyle = 'rgba(255,255,255,0.7)';
+    g.fillRect(-5, -16, 10, 30);
+    g.strokeStyle = COLORS.danger;
     g.lineWidth = 2;
+    g.strokeRect(-5, -16, 10, 30);
+    g.fillStyle = Math.floor(t * 10) % 2 ? COLORS.danger : COLORS.torpedo;
+    g.fillRect(-5, 9, 10, 5);
+    g.shadowBlur = 0;
+    g.strokeStyle = 'rgba(255,255,255,0.7)';
     g.beginPath();
-    g.moveTo(-6, -16);
-    g.lineTo(-10, -38);
-    g.moveTo(6, -16);
-    g.lineTo(10, -38);
+    g.moveTo(-7, -18);
+    g.lineTo(-12, -42);
+    g.moveTo(7, -18);
+    g.lineTo(12, -42);
     g.stroke();
   } else if (b.kind === 'bomb') {
     g.translate(b.x, b.y);
     g.fillStyle = '#20131a';
     g.beginPath();
-    g.ellipse(0, 0, 6, 10, 0, 0, Math.PI * 2);
+    g.ellipse(0, 0, 7, 11, 0, 0, Math.PI * 2);
     g.fill();
     g.strokeStyle = COLORS.danger;
-    g.lineWidth = 2;
+    g.lineWidth = 2.5;
     g.stroke();
     g.fillStyle = COLORS.danger;
-    g.fillRect(-6, -14, 12, 3);
+    g.fillRect(-7, -15, 14, 3);
   } else {
     g.globalCompositeOperation = 'lighter';
     const r = b.r || 6;
@@ -342,46 +379,94 @@ export function drawEnemyShot(g, b, t) {
   g.restore();
 }
 
-const CRATE_LOOK = {
-  twin: { color: '#2ff3ff', glyph: 'II' },
-  shield: { color: '#7ef9ff', glyph: 'O' },
-  repair: { color: '#5dff7a', glyph: '+' },
-  salvo: { color: '#ffe14d', glyph: 'S' },
-};
-
-export function drawCrate(g, c, t) {
-  const look = CRATE_LOOK[c.kind];
+// A power-up's icon, drawn in its colour inside a radius r: spread fan, homing dart, shield ring, repair cross, salvo star.
+export function drawPowerupIcon(g, kind, x, y, r) {
+  const color = POWERUPS[kind].color;
   g.save();
-  g.translate(c.x, c.y + Math.sin(t * 4 + c.x) * 3);
-  g.rotate(Math.sin(t * 2 + c.x) * 0.15);
-  g.shadowColor = look.color;
-  g.shadowBlur = 18;
-  g.fillStyle = '#1b1426';
-  g.fillRect(-14, -14, 28, 28);
-  g.strokeStyle = look.color;
-  g.lineWidth = 3;
-  g.strokeRect(-14, -14, 28, 28);
-  g.shadowBlur = 0;
-  g.fillStyle = look.color;
-  g.font = '900 16px Impact, "Arial Black", sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(look.glyph, 0, 1);
+  g.translate(x, y);
+  g.strokeStyle = color;
+  g.fillStyle = color;
+  g.lineWidth = Math.max(2, r * 0.18);
+  g.lineCap = 'round';
+  if (kind === 'spread') {
+    for (const a of [-0.6, -0.3, 0, 0.3, 0.6]) {
+      g.beginPath();
+      g.moveTo(0, r * 0.6);
+      g.lineTo(Math.sin(a) * r * 0.75, r * 0.6 - Math.cos(a) * r * 1.2);
+      g.stroke();
+    }
+  } else if (kind === 'homing') {
+    g.beginPath();
+    g.arc(-r * 0.15, r * 0.1, r * 0.55, Math.PI * 0.9, Math.PI * 1.9);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(r * 0.55, -r * 0.55);
+    g.lineTo(r * 0.1, -r * 0.5);
+    g.lineTo(r * 0.45, -r * 0.1);
+    g.closePath();
+    g.fill();
+  } else if (kind === 'shield') {
+    g.beginPath();
+    g.moveTo(0, -r * 0.7);
+    g.lineTo(r * 0.6, -r * 0.4);
+    g.lineTo(r * 0.45, r * 0.35);
+    g.lineTo(0, r * 0.7);
+    g.lineTo(-r * 0.45, r * 0.35);
+    g.lineTo(-r * 0.6, -r * 0.4);
+    g.closePath();
+    g.stroke();
+  } else if (kind === 'repair') {
+    g.fillRect(-r * 0.15, -r * 0.6, r * 0.3, r * 1.2);
+    g.fillRect(-r * 0.6, -r * 0.15, r * 1.2, r * 0.3);
+  } else {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      const rr = i % 2 ? r * 0.3 : r * 0.7;
+      g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    g.closePath();
+    g.fill();
+  }
   g.restore();
 }
 
-export function crateLabel(kind) {
-  return { twin: 'TWIN GUNS', shield: 'SHIELD', repair: '+1 HULL', salvo: '+1 SALVO' }[kind];
-}
-
-export function crateColor(kind) {
-  return CRATE_LOOK[kind].color;
+// A floating power-up capsule: a glowing ring with its icon and its name beneath.
+export function drawPowerup(g, c, t) {
+  const info = POWERUPS[c.kind];
+  const y = c.y + Math.sin(t * 4 + c.x) * 3;
+  g.save();
+  g.shadowColor = info.color;
+  g.shadowBlur = 24;
+  g.fillStyle = 'rgba(12,6,24,0.85)';
+  g.beginPath();
+  g.arc(c.x, y, 20, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = info.color;
+  g.lineWidth = 3;
+  g.stroke();
+  g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6);
+  g.beginPath();
+  g.arc(c.x, y, 26, 0, Math.PI * 2);
+  g.stroke();
+  g.restore();
+  drawPowerupIcon(g, c.kind, c.x, y, 15);
+  g.save();
+  g.font = '900 12px Impact, "Arial Black", sans-serif';
+  g.textAlign = 'center';
+  g.lineWidth = 3;
+  g.strokeStyle = 'rgba(0,0,0,0.8)';
+  g.strokeText(info.label, c.x, y + 40);
+  g.fillStyle = info.color;
+  g.fillText(info.label, c.x, y + 40);
+  g.restore();
 }
 
 // Small hull icon used by the HUD to count lives.
 export function drawLifeIcon(g, x, y, filled) {
   g.save();
   g.translate(x, y);
+  g.scale(1.3, 1.3);
   g.beginPath();
   g.moveTo(-14, -2);
   g.lineTo(15, -3);

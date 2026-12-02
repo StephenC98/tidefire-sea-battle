@@ -1,7 +1,7 @@
 // A simple captain that plays the attract-mode demo: picks the nearest threat, leads its shots and dodges fire.
 
 import { PLAYER, VIEW } from './config.js';
-import { turretTip } from './entities.js';
+import { turretTip } from './player.js';
 
 export function autopilotControl(world, { dodge = true } = {}) {
   const p = world.player;
@@ -35,7 +35,7 @@ export function autopilotControl(world, { dodge = true } = {}) {
     control.fire = Math.abs(control.aim - p.aim) < 0.12;
     wantX = lead;
   }
-  for (const c of world.crates) if (c.y > p.y - 200) wantX = c.x;
+  for (const c of world.powerups) if (c.y > p.y - 200) wantX = c.x;
 
   // Dodge: step away from any shot whose path crosses the boat soon.
   let threat = 0;
