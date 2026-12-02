@@ -78,9 +78,34 @@ export function createEffects(rng) {
     rings.push({ x, y, r: 10, grow, life, max: life, color, width });
   };
 
+  // A popup that would land on another one is stacked above it, and the one it covers fades out faster,
+  // so a burst of kills reads as a neat column of scores.
+  const textWidth = (t) => t.msg.length * t.size * 0.62 + 10;
+  const overlaps = (a, b) => Math.abs(a.x - b.x) < (textWidth(a) + textWidth(b)) / 2 && Math.abs(a.y - b.y) < (a.size + b.size) / 2 + 3;
   fx.text = (x, y, msg, color = '#ffffff', size = 18) => {
-    fx.texts.push({ x, y, msg, color, size, life: 1.0, max: 1.0 });
+    const popup = { x, y, msg, color, size, life: 1.0, max: 1.0 };
+    for (let tries = 0; tries < 6; tries++) {
+      const under = fx.texts.find((t) => overlaps(t, popup));
+      if (!under) break;
+      under.life = Math.min(under.life, 0.45);
+      popup.y = under.y - (under.size + popup.size) / 2 - 4;
+    }
+    fx.texts.push(popup);
   };
+
+  // Popups drift upward as they fade; keep any two that meet apart, the newer one above.
+  function separateTexts() {
+    for (let j = 1; j < fx.texts.length; j++) {
+      for (let i = 0; i < j; i++) {
+        const older = fx.texts[i];
+        const newer = fx.texts[j];
+        if (overlaps(older, newer)) {
+          newer.y = Math.min(newer.y, older.y - (older.size + newer.size) / 2 - 4);
+          older.life = Math.min(older.life, 0.45);
+        }
+      }
+    }
+  }
 
   fx.addShake = (amount) => {
     fx.shake = Math.min(30, fx.shake + amount);
@@ -114,6 +139,7 @@ export function createEffects(rng) {
       t.y -= 40 * dt;
       if (t.life <= 0) fx.texts.splice(i, 1);
     }
+    separateTexts();
     fx.shake = Math.max(0, fx.shake - 40 * dt);
     fx.flash = Math.max(0, fx.flash - dt * 1.6);
   };

@@ -16,8 +16,14 @@ export function renderFrame(g, world, { paused = false } = {}) {
 
   g.save();
   if (fx.shake > 0) {
+    // Shake the scene, zoomed in about its centre by just enough that the offset never uncovers an edge.
     const s = fx.shake;
-    g.translate(Math.sin(t * 91) * s * 0.6, Math.cos(t * 77) * s * 0.5);
+    const dx = Math.sin(t * 91) * s * 0.6;
+    const dy = Math.cos(t * 77) * s * 0.5;
+    const zoom = 1 + Math.max((2 * Math.abs(dx)) / W, (2 * Math.abs(dy)) / H) + 0.002;
+    g.translate(W / 2 + dx, H / 2 + dy);
+    g.scale(zoom, zoom);
+    g.translate(-W / 2, -H / 2);
   }
   drawSky(g, m, t);
   drawLightning(g, world.lightning);
